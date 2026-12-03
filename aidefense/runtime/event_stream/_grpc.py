@@ -17,3 +17,16 @@ class InspectionServiceStub:
             request_serializer=inspection_grpc_pb2.InspectStreamRequest.SerializeToString,
             response_deserializer=inspection_grpc_pb2.InspectionResult.FromString,
         )
+
+
+class ResponsesInspectionServiceStub:
+    def __init__(self, channel: Any) -> None:
+        from aidefense.pydantic.runtime.ai_defense.inspection_grpc.v1 import (
+            responses_stream_pb2,
+        )
+
+        self.InspectResponsesStream = channel.stream_stream(
+            "/inspection_grpc.v1.ResponsesInspectionService/InspectResponsesStream",
+            request_serializer=responses_stream_pb2.ResponsesInspectStreamRequest.SerializeToString,
+            response_deserializer=inspection_grpc_pb2.InspectionResult.FromString,
+        )

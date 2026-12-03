@@ -25,6 +25,7 @@ def test_base_sdk_import_does_not_require_streaming_dependencies():
         "    return original(name, *args, **kwargs)\n"
         "builtins.__import__ = blocked\n"
         "import aidefense\n"
+        "from aidefense.runtime import ResponsesEventStreamClient\n"
     )
     environment = dict(os.environ)
     environment["PYTHONPATH"] = str(package_root)

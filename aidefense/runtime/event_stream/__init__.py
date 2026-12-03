@@ -12,6 +12,7 @@ from .adapters import (
     iter_events,
 )
 from .client import EventStreamClient
+from .responses import ResponsesEventStreamClient
 from .exceptions import (
     EventStreamError,
     StreamBackpressureError,
@@ -51,6 +52,7 @@ __all__ = [
     "CanonicalToolFunction",
     "CanonicalToolCall",
     "EventStreamClient",
+    "ResponsesEventStreamClient",
     "EventStreamConfig",
     "EventStreamError",
     "EventStreamAdapter",

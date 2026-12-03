@@ -112,6 +112,9 @@ class EventStreamClient:
     are decided, while application content is released in sequence order.
     """
 
+    _stream_rpc = "InspectEventStream"
+    _requires_request_response_pair = True
+
     def __init__(
         self,
         api_key: Optional[Union[str, EventStreamConfig]] = None,
@@ -454,6 +457,22 @@ class EventStreamClient:
             ),
         )
         return _to_wire(runtime_event, stream_api.InspectionEvent())
+
+    @classmethod
+    def _request_frame(
+        cls,
+        event: StreamEvent,
+        sequence: int,
+        source: str,
+        is_final: bool,
+        context: StreamContext,
+    ) -> Any:
+        _, _, stream_api, _ = require_wire_dependencies()
+        return stream_api.InspectStreamRequest(
+            events=stream_api.InspectStreamEvents(
+                events=[cls._event_frame(event, sequence, source, is_final)]
+            )
+        )
 
     @staticmethod
     def _decision(response: runtime_chat.InspectResponse) -> StreamDecision:

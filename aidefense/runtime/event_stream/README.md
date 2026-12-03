@@ -389,3 +389,51 @@ exception in `cause`.
 
 See the [full SDK guide](../../../docs/source/modules/event_stream.rst) and the
 [framework-neutral example](../../../examples/event_stream/custom_provider.py).
+
+## Responses streaming
+
+`ResponsesEventStreamClient` uses the same `Config`, `StreamContext`,
+`StreamEvent`, adapters, callbacks, exceptions, TLS, and bounded inspection
+lifecycle as `EventStreamClient`. It calls the separate
+`ResponsesInspectionService/InspectResponsesStream` RPC using protobuf bindings
+bundled with the SDK. No `grpcurl`, reflection, or external descriptor set is
+required. Use an EVENT_STREAM connection key.
+
+```python
+from aidefense.runtime import ResponsesEventStreamClient
+
+inspection = ResponsesEventStreamClient(api_key=api_key, config=config)
+async for approved in inspection.inspect(
+    native_events,
+    request=prompt,
+    adapter=adapter,
+    context=context,
+):
+    yield approved
+```
+
+Request events map to Responses `input`; response events map to `output`.
+Unlike Chat streaming, Responses also permits request-only or response-only
+inspection. For response-only inspection, pass canonical response `StreamEvent`
+values and optional `input=history`. History is attached only to the first
+response event, counts toward the retention limit, and does not cause a separate
+request scan. Clients supply every historical turn they want analyzed; the SDK
+never retrieves provider context. See `examples/event_stream/responses.py` for
+a runnable response-only example. Existing adapters can supply these response
+events through `adapter.adapt(..., message_id=..., direction=StreamDirection.RESPONSE)`.
+
+Optional `metadata`, `tools`, `policy_id`, and `inspection_config` arguments are
+sent once in the start frame. Metadata/tools follow the Responses gRPC JSON
+shape, including `function.parameters_json`. `inspection_config` has the same
+SDK type as Chat streaming. Omit enabled rules when using a connection policy.
+The server validates policy selection using the same rules as unary Responses.
+Do not combine explicit `input` history with request events: include history in
+those request events instead. Output events must contain new fragments, not
+repeated cumulative provider `.done` snapshots. Each RPC is independent.
+
+The SDK converts the configured HTTPS runtime URL to a gRPC host/port and sends
+`x-cisco-ai-defense-api-key` plus `x-aidefense-request-id` automatically. Only
+acknowledged permitted application events are yielded; Block and transport
+errors use the existing fail-closed behavior. The return value is the approved
+application content, not the raw provider response or a verdict JSON object.
+Use the existing `on_decision` callback to observe inspection results.

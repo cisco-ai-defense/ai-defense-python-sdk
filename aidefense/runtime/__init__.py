@@ -49,6 +49,7 @@ from .event_stream import (
     CanonicalRole,
     CanonicalMessage,
     EventStreamClient,
+    ResponsesEventStreamClient,
     EventStreamConfig,
     EventStreamError,
     EventStreamAdapter,
