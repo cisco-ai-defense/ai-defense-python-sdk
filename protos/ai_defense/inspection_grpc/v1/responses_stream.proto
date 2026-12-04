@@ -1,0 +1,38 @@
+// Copyright 2026 Cisco Systems, Inc. and its affiliates
+// SPDX-License-Identifier: Apache-2.0
+syntax = "proto3";
+
+package inspection_grpc.v1;
+
+import "ai_defense/inspection/v1/inspection.proto";
+import "ai_defense/inspection_grpc/v1/inspection_grpc.proto";
+
+// Wire-compatible Responses streaming projection. Server validation applies.
+message ResponsesInspectStreamStart {
+  inspection.Metadata metadata = 1;
+  repeated inspection.ToolDefinition tools = 2;
+  inspection.Config config = 3;
+  string policy_id = 4 [json_name = "policy_id"];
+}
+
+// Input is request content or optional response history. Output is new model
+// content, never a cumulative snapshot. History precedes output and is sent once.
+message ResponsesInspectStreamEvent {
+  uint64 sequence = 1;
+  string direction = 2;
+  repeated inspection.Message input = 3;
+  repeated inspection.Message output = 4;
+  bool is_final = 5 [json_name = "is_final"];
+}
+
+message ResponsesInspectStreamRequest {
+  oneof frame {
+    ResponsesInspectStreamStart start = 1;
+    ResponsesInspectStreamEvent event = 2;
+  }
+}
+
+service ResponsesInspectionService {
+  rpc InspectResponsesStream(stream ResponsesInspectStreamRequest)
+      returns (stream InspectionResult);
+}

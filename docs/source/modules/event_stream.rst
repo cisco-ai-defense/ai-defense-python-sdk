@@ -336,3 +336,17 @@ API reference
    :members:
    :undoc-members:
    :show-inheritance:
+
+Responses streaming
+-------------------
+
+``ResponsesEventStreamClient`` reuses the Chat streaming lifecycle, adapters,
+configuration, correlation metadata, decisions, and exceptions with a separate
+Responses wire contract. Request events become ``input`` and response events
+become ``output``. Request-only and response-only invocations are supported.
+For response-only inspection, ``input=history`` supplies optional context once,
+without triggering request inspection. Clients supply the context themselves.
+Start settings accept ``metadata``, ``tools``, ``policy_id``, and the existing
+``inspection_config``. See the package-local README and
+``examples/event_stream/responses.py`` for complete examples. The SDK bundles
+its protobuf definitions; no external descriptor set is required.

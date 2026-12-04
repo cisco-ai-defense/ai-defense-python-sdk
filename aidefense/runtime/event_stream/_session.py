@@ -33,7 +33,6 @@ from .models import (
 )
 from .observability import ReasonCode
 
-
 API_KEY_HEADER = "x-cisco-ai-defense-api-key"
 REQUEST_ID_HEADER = "x-aidefense-request-id"
 _END = object()
@@ -141,7 +140,9 @@ class _StreamSession:
         self.stub_factory = client._make_stub
         self.open_channel = client._open_channel
         self.start_frame = client._start_frame
-        self.event_frame = client._event_frame
+        self.request_frame = client._request_frame
+        self.stream_rpc = client._stream_rpc
+        self.requires_request_response_pair = client._requires_request_response_pair
         self.validate_event = client._validate_event
         self.parse_decision = client._decision
         self.map_error = client._map_error
@@ -281,7 +282,7 @@ class _StreamSession:
             (REQUEST_ID_HEADER, self.context.request_id),
             *self.config.metadata,
         ]
-        self.call = stub.InspectEventStream(
+        self.call = getattr(stub, self.stream_rpc)(
             metadata=metadata, timeout=self.config.absolute_timeout
         )
 
@@ -306,7 +307,6 @@ class _StreamSession:
         control; otherwise the reader could deadlock waiting for the same lock.
         """
 
-        _, _, stream_api, _ = require_wire_dependencies()
         if self.capacity.locked():
             self.observer.event(
                 ReasonCode.BACKPRESSURE_WAIT,
@@ -326,10 +326,7 @@ class _StreamSession:
             self.capacity.release()
             raise StreamProtocolError("stream exceeds the server event limit")
 
-        proto_event = self.event_frame(event, sequence, self.source, is_final)
-        frame = stream_api.InspectStreamRequest(
-            events=stream_api.InspectStreamEvents(events=[proto_event])
-        )
+        frame = self.request_frame(event, sequence, self.source, is_final, self.context)
         frame_bytes = frame.ByteSize()
         if self.sent_bytes + frame_bytes > self.config.max_stream_bytes:
             self.capacity.release()
@@ -421,7 +418,7 @@ class _StreamSession:
                     )
                     continue
 
-                if not saw_request:
+                if not saw_request and self.requires_request_response_pair:
                     raise StreamProtocolError(
                         "response content requires preceding request content"
                     )
@@ -441,16 +438,19 @@ class _StreamSession:
                     saw_response=saw_response,
                 ),
             )
-            if not saw_request:
+            if not saw_request and (
+                not saw_response or self.requires_request_response_pair
+            ):
                 raise StreamProtocolError(
                     "stream contained no inspectable request content"
                 )
-            if buffered_response is None:
+            if buffered_response is None and self.requires_request_response_pair:
                 raise StreamProtocolError(
                     "stream contained no inspectable response content"
                 )
 
-            await self.send(buffered_response, is_final=True)
+            if buffered_response is not None:
+                await self.send(buffered_response, is_final=True)
             if self.terminal.is_set():
                 return
             self.half_close_started.set()
