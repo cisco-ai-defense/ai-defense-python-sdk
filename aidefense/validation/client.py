@@ -127,7 +127,12 @@ class _Api:
             text = await response.text()
             error_data = {"message": text or "Unknown error"}
 
-        msg = error_data.get("message", "Unknown error")
+        if isinstance(error_data, dict):
+            msg = error_data.get("message", "Unknown error")
+        elif isinstance(error_data, str):
+            msg = error_data or "Unknown error"
+        else:
+            msg = "Unknown error"
         status = response.status
         if status == 401:
             raise SDKError(f"Authentication error: {msg}", status)
